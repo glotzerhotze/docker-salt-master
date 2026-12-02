@@ -17,7 +17,7 @@ After=network-online.target
 ContainerName=salt-master-app
 Pod=salt-master.pod
 # Pinned -gui image. Use your own registry/tag here if you build the fork. CHANGE ME
-Image=hub.klessen.cloud/glotzerhotze/docker-salt-master:3008.5-gui
+Image=hub.klessen.cloud/glotzerhotze/docker-salt-master:3008.6-gui
 # No HostName= here: containers share the pod's UTS namespace, podman rejects it.
 # The hostname is set in salt-master.pod.
 
@@ -28,7 +28,6 @@ Volume=salt-master-config.volume:/home/salt/data/config:Z
 Volume=salt-master-3pfs.volume:/home/salt/data/3pfs:Z
 
 Environment=TZ=Europe/Berlin
-#EnvironmentFile=/etc/containers/systemd/salt-master/.env
 
 Environment=SALT_RESTART_MASTER_ON_CONFIG_CHANGE=true
 Environment=SALT_MINION_ENABLED=true
