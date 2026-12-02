@@ -95,7 +95,7 @@ jobs:
 
       - name: Login to Amazon ECR Public
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: aws-actions/amazon-ecr-login@v2.1.7
+        uses: aws-actions/amazon-ecr-login@v2.2.0
         with:
           registry-type: public
 
@@ -124,6 +124,6 @@ jobs:
           severity: "CRITICAL,HIGH"
 
       - name: Upload Trivy Scan Results to GitHub Security Tab
-        uses: github/codeql-action/upload-sarif@v4.39.1
+        uses: github/codeql-action/upload-sarif@v4.39.5
         with:
           sarif_file: "trivy-results.sarif"
