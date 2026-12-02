@@ -1,0 +1,19 @@
+# Podman Quadlet pod for salt-master + SaltGUI behind HAProxy (requires Podman >= 5.0).
+#
+# All member containers (salt-master.container, salt-master-haproxy.container) share
+# this pod's network and UTS namespaces: HAProxy reaches salt-api at 127.0.0.1:8000,
+# and the hostname below applies to every container in the pod.
+#
+# Generated unit: salt-master-pod.service. Starting it starts all member containers.
+
+[Unit]
+Description=Salt master with SaltGUI behind HAProxy
+
+[Pod]
+PodName=salt-master
+# Static LAN address of the pod (inside the network's Subnet). CHANGE ME
+Network=macvlan.network:ip=192.168.23.97,mac=02:ac:1d:fe:ed:61
+PodmanArgs=--sysctl=net.ipv4.ip_unprivileged_port_start=80
+
+[Install]
+WantedBy=multi-user.target

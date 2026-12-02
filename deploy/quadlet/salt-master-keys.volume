@@ -1,0 +1,6 @@
+[Unit]
+Description=Podman volume salt-master-keys for salt-master
+
+[Volume]
+VolumeName=salt-master-keys
+Label=app=salt-master

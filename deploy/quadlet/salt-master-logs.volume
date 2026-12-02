@@ -1,0 +1,6 @@
+[Unit]
+Description=Podman volume salt-master-logs for salt-master
+
+[Volume]
+VolumeName=salt-master-logs
+Label=app=salt-master

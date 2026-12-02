@@ -1,0 +1,6 @@
+[Unit]
+Description=Podman volume salt-master-3pfs for salt-master
+
+[Volume]
+VolumeName=salt-master-3pfs
+Label=app=salt-master

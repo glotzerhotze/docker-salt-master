@@ -13,14 +13,16 @@ Description=HAProxy TLS front for SaltGUI
 After=salt-master.service
 
 [Container]
-ContainerName=salt-haproxy
-Pod=salt.pod
+ContainerName=salt-master-haproxy
+Pod=salt-master.pod
 Image=docker.io/library/haproxy:3.4-alpine
 
 # Location of haproxy.cfg on the host. CHANGE ME
-Volume=/etc/salt-haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro,Z
+Volume=salt-master-haproxy.volume:/usr/local/etc/haproxy:ro,Z
+
+## cert and key are provided via acme.sh elsewhere
 # uid/gid 99 is the haproxy user of the official image
-Secret=saltgui-tls,type=mount,target=/usr/local/etc/haproxy/certs/saltgui.pem,uid=99,gid=99,mode=0400
+#Secret=saltgui-tls,type=mount,target=/usr/local/etc/haproxy/certs/saltgui.pem,uid=99,gid=99,mode=0400
 
 [Service]
 Restart=always

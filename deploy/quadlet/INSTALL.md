@@ -1,9 +1,9 @@
 # SaltGUI over TLS: Podman Quadlet pod on macvlan
 
 ```text
-LAN ── <pod-ip>:443  ─▶ [pod: salt]  haproxy ──127.0.0.1:8000 (HTTP)──▶ salt-api + SaltGUI
-       <pod-ip>:80   ─▶              haproxy ──301──▶ https://
-       <pod-ip>:4505/4506 ─────────▶ salt-master
+LAN ── <pod-ip>:443  ─▶ [pod: salt-master]  haproxy ──127.0.0.1:8000 (HTTP)──▶ salt-api + SaltGUI
+       <pod-ip>:80   ─▶                     haproxy ──301──▶ https://
+       <pod-ip>:4505/4506 ────────────────▶ salt-master
 ```
 
 All containers in the pod share one network namespace, so HAProxy talks to salt-api over
@@ -15,24 +15,37 @@ Requirements: rootful Podman >= 5.0 (`.pod` units; macvlan needs root).
 
 ## Files
 
-| File                     | Install to                                    |
-| :----------------------- | :-------------------------------------------- |
-| `salt.network`           | `/etc/containers/systemd/`                    |
-| `salt.pod`               | `/etc/containers/systemd/`                    |
-| `salt-master.container`  | `/etc/containers/systemd/`                    |
-| `salt-haproxy.container` | `/etc/containers/systemd/`                    |
-| `haproxy.cfg`            | `/etc/salt-haproxy/haproxy.cfg`               |
-| `salt-api.conf.example`  | `/srv/salt/config/salt-api.conf`              |
+| File                                    | Install to                                         |
+| :-------------------------------------- | :------------------------------------------------- |
+| `macvlan.network`                       | `/etc/containers/systemd/`                         |
+| `salt-master.pod`                       | `/etc/containers/systemd/`                         |
+| `salt-master-app.container`                 | `/etc/containers/systemd/`                         |
+| `salt-master-haproxy.container`         | `/etc/containers/systemd/`                         |
+| `salt-master-{srv,keys,logs,config,3pfs}.volume` | `/etc/containers/systemd/`                |
+| `haproxy.cfg`                           | `/etc/salt-haproxy/haproxy.cfg`                    |
+| `salt-api.conf.example`                 | `salt-api.conf` in the `salt-master-config` volume |
 
-Adjust the values marked `CHANGE ME` (NIC, subnet, pod IP, host paths, image).
+Adjust the values marked `CHANGE ME` (NIC, subnets, pod IP/MAC, image, haproxy.cfg path).
 
 ## Install
 
 ```sh
-install -m 0644 -t /etc/containers/systemd/ salt.network salt.pod salt-master.container salt-haproxy.container
+install -m 0644 -t /etc/containers/systemd/ \
+  macvlan.network salt-master.pod salt-master.container salt-master-haproxy.container \
+  salt-master-{srv,keys,logs,config,3pfs}.volume
 install -D -m 0644 haproxy.cfg /etc/salt-haproxy/haproxy.cfg
-mkdir -p /srv/salt/{roots,keys,logs,config}
-install -m 0644 salt-api.conf.example /srv/salt/config/salt-api.conf
+
+# EnvironmentFile= of salt-master.container must exist (it may be empty)
+mkdir -p /etc/containers/systemd/salt-master
+touch /etc/containers/systemd/salt-master/.env
+chmod 0600 /etc/containers/systemd/salt-master/.env
+
+systemctl daemon-reload
+
+# create the config volume and put salt-api.conf into it
+systemctl start salt-master-config-volume.service
+install -m 0644 salt-api.conf.example \
+  "$(podman volume inspect salt-master-config --format '{{.Mountpoint}}')/salt-api.conf"
 ```
 
 Create the secrets, e.g. from 1Password:
@@ -46,15 +59,14 @@ cat fullchain.pem privkey.pem | podman secret create saltgui-tls -
 Start:
 
 ```sh
-systemctl daemon-reload
-systemctl start salt-pod.service
+systemctl start salt-master-pod.service
 ```
 
 ## Rotating the certificate
 
 ```sh
 cat fullchain.pem privkey.pem | podman secret create --replace saltgui-tls -
-systemctl restart salt-haproxy.service
+systemctl restart salt-master-haproxy.service
 ```
 
 ## Verify
@@ -62,7 +74,8 @@ systemctl restart salt-haproxy.service
 ```sh
 # on the host
 /usr/lib/systemd/system-generators/podman-system-generator --dryrun
-podman exec salt-master ss -ltn            # expect 127.0.0.1:8000, not 0.0.0.0:8000
+# the containers share the pod's network namespace; the haproxy image ships busybox netstat
+podman exec salt-master-haproxy netstat -ltn   # expect 127.0.0.1:8000, not 0.0.0.0:8000
 ```
 
 From another machine on the LAN:

@@ -5,7 +5,7 @@
 # on that IP. That is why salt-api binds to 127.0.0.1 (see salt-api.conf.example)
 # and only HAProxy (80/443) and salt-master (4505/4506) listen on the LAN.
 #
-# If you already have a macvlan .network unit, reference that one from salt.pod and
+# If you already have a macvlan .network unit, reference that one from salt-master.pod and
 # drop this file.
 #
 # Adjust every value marked CHANGE ME.
@@ -14,12 +14,17 @@
 Description=macvlan network for the salt pod
 
 [Network]
-NetworkName=salt-macvlan
+NetworkName=macvlan
 Driver=macvlan
+
 # Host NIC the macvlan interface is attached to. CHANGE ME
 InterfaceName=eth0
+
 # LAN subnet and gateway. CHANGE ME
-Subnet=192.168.1.0/24
-Gateway=192.168.1.1
-# Range podman may allocate from; keep it outside your DHCP pool. CHANGE ME
-IPRange=192.168.1.240/28
+Subnet=192.168.23.0/24
+Subnet=fd42:ac1d:feed:1::/64
+Gateway=192.168.23.254
+Gateway=fd42:ac1d:feed:1::1
+
+IPv6=true
+Label=role=public

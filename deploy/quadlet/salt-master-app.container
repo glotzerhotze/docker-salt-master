@@ -1,0 +1,57 @@
+# Podman Quadlet container: salt-master with salt-api and SaltGUI (-gui image).
+#
+# salt-api serves plain HTTP on 127.0.0.1:8000 only (see salt-api.conf.example);
+# TLS is terminated by salt-master-haproxy.container in the same pod.
+#
+# Required podman secret:
+#   salt-api-pass  password of the SALT_API_USER (saltgui)
+#
+# Adjust every value marked CHANGE ME.
+
+[Unit]
+Description=Salt master with SaltGUI
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=salt-master-app
+Pod=salt-master.pod
+# Pinned -gui image. Use your own registry/tag here if you build the fork. CHANGE ME
+Image=hub.klessen.cloud/glotzerhotze/docker-salt-master:3008.5-gui
+# No HostName= here: containers share the pod's UTS namespace, podman rejects it.
+# The hostname is set in salt-master.pod.
+
+Volume=salt-master-srv.volume:/home/salt/data/srv:Z
+Volume=salt-master-keys.volume:/home/salt/data/keys:Z
+Volume=salt-master-logs.volume:/home/salt/data/logs:Z
+Volume=salt-master-config.volume:/home/salt/data/config:Z
+Volume=salt-master-3pfs.volume:/home/salt/data/3pfs:Z
+
+Environment=TZ=Europe/Berlin
+#EnvironmentFile=/etc/containers/systemd/salt-master/.env
+
+Environment=SALT_RESTART_MASTER_ON_CONFIG_CHANGE=true
+Environment=SALT_MINION_ENABLED=true
+Environment=SALT_MINION_ID=test-minion
+Environment=PUID=1000
+Environment=PGID=1000
+Environment=SALT_LOG_LEVEL=info
+Environment=SALT_LEVEL_LOGFILE=debug
+
+Environment=SALT_API_ENABLED=true
+# Must match the user under external_auth in salt-api.conf
+Environment=SALT_API_USER=saltgui
+## use either a password direct
+Environment=SALT_API_USER_PASS=<CHANGE_ME>
+## or use a podman secret mounted to a file
+#Environment=SALT_API_USER_PASS_FILE=/run/secrets/salt_api_pass
+
+#Secret=salt-api-pass,type=mount,target=salt_api_pass
+
+HealthCmd=/usr/local/sbin/healthcheck
+HealthStartPeriod=30s
+
+[Service]
+Restart=always
+# The first start may need to pull the image
+TimeoutStartSec=300
