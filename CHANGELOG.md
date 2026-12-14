@@ -4,6 +4,25 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.6 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.6.html)
 for the list of changes in SaltStack.
 
+**3008.6_3** & **3007.18_3**
+
+- Update [`salt-exporter`](https://kpetremann.github.io/salt-exporter/) to `0.14.1`. `salt_job_duration_seconds` is now reported in seconds instead of milliseconds ([kpetremann/salt-exporter#93](https://github.com/kpetremann/salt-exporter/issues/93)). If you adapted your queries or alerts to milliseconds, update them.
+- The Salt Exporter Grafana dashboard shows the job duration in seconds.
+
+**3008.6_2** & **3007.18_2**
+
+- Add [`salt-exporter`](https://kpetremann.github.io/salt-exporter/) `0.14.0`, a Prometheus exporter for Salt events. It is disabled by default: set `SALT_EXPORTER_ENABLED=True` and publish port `2112` to expose the metrics. Check the [Salt Exporter](README.md#salt-exporter) section for more details.
+- Add two Grafana dashboards for the `salt-exporter` metrics and the highstate results of each minion in [`docs/grafana/`](docs/grafana).
+- Change Docker base image to `ubuntu:resolute-20261123`.
+
+**3007.18_1**
+
+- `config-reloader` also checks the configuration files every 30 seconds, so it detects the changes inotify does not report: a symlinked configuration directory that gets replaced (git-sync, Kubernetes ConfigMaps) or a network filesystem modified from another host. `salt-master` is only restarted when the content of the configuration files changes.
+
+**3008.6_1**
+
+- `config-reloader` also checks the configuration files every 30 seconds, so it detects the changes inotify does not report: a symlinked configuration directory that gets replaced (git-sync, Kubernetes ConfigMaps) or a network filesystem modified from another host. `salt-master` is only restarted when the content of the configuration files changes.
+
 **3008.6**
 
 - Update `salt-master` to `3008.6`.

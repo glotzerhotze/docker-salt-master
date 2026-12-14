@@ -1,6 +1,6 @@
 FROM ghcr.io/astral-sh/uv:0.12.19 AS uv
 
-FROM public.ecr.aws/docker/library/ubuntu:resolute-20260912
+FROM public.ecr.aws/docker/library/ubuntu:resolute-20261123
 
 ARG SALT_VERSION
 ARG BUILD_DATE
@@ -8,8 +8,12 @@ ARG VCS_REF
 
 # https://github.com/saltstack/salt/releases
 ENV SALT_VERSION=${SALT_VERSION}
-ENV IMAGE_REVISION=""
+ENV IMAGE_REVISION="_3"
 ENV IMAGE_VERSION="${SALT_VERSION}${IMAGE_REVISION}"
+
+ENV SALT_EXPORTER_VERSION="0.14.1"
+ARG SALT_EXPORTER_TARGZ_AMD64_SHA256="3a7d2424aa1236d14c20d0267b1fcf6ee967b09d344ad31aa54400ab4ce1afe6"
+ARG SALT_EXPORTER_TARGZ_ARM64_SHA256="f53e0f59692775a3828d273273e8c4e5f869bab6497b539b6750b3a8c4c81878"
 
 # SALT_USER, SALT_HOME and SALT_SHELL are also read by the Salt packages maintainer scripts during install.sh.
 # Do not rename or remove them: without SALT_HOME, the packages would move the salt user's home
@@ -78,7 +82,7 @@ COPY entrypoint.sh /sbin/entrypoint.sh
 RUN chmod 755 /sbin/entrypoint.sh
 
 # Shared resources
-EXPOSE 4505 4506 8000
+EXPOSE 4505 4506 8000 2112
 RUN mkdir -p "${SALT_BASE_DIR}" "${SALT_FORMULAS_DIR}" "${SALT_KEYS_DIR}" "${SALT_CONFS_DIR}" "${SALT_LOGS_DIR}" "${SALT_SSH_DIR}"
 
 LABEL org.opencontainers.image.title="Dockerized Salt Master"
@@ -91,7 +95,7 @@ LABEL org.opencontainers.image.vendor="cdalvaro"
 LABEL org.opencontainers.image.created="${BUILD_DATE}"
 LABEL org.opencontainers.image.version="${IMAGE_VERSION}"
 LABEL org.opencontainers.image.revision="${VCS_REF}"
-LABEL org.opencontainers.image.base.name="public.ecr.aws/docker/library/ubuntu:resolute-20260912"
+LABEL org.opencontainers.image.base.name="public.ecr.aws/docker/library/ubuntu:resolute-20261123"
 LABEL org.opencontainers.image.licenses="MIT"
 
 ENTRYPOINT [ "/sbin/entrypoint.sh" ]

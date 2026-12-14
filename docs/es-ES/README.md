@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://docs.saltproject.io/en/latest/topics/releases/3007.18.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3007.18%20sts-57BCAD.svg?logo=SaltProject"/></a>
   <a href="https://docs.saltproject.io/en/3008/topics/releases/3008.6.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3008.6%20lts-57BCAD.svg?logo=SaltProject"/></a>
-  <a href="https://gallery.ecr.aws/ubuntu/ubuntu"><img alt="Ubuntu Image" src="https://img.shields.io/badge/ubuntu-resolute--20260912-E95420.svg?logo=Ubuntu"/></a>
+  <a href="https://gallery.ecr.aws/ubuntu/ubuntu"><img alt="Ubuntu Image" src="https://img.shields.io/badge/ubuntu-resolute--20261123-E95420.svg?logo=Ubuntu"/></a>
   <a href="https://hub.docker.com/repository/docker/cdalvaro/docker-salt-master/tags"><img alt="Docker Image Size" src="https://img.shields.io/docker/image-size/cdalvaro/docker-salt-master/latest?logo=docker&color=2496ED"/></a>
   <a href="https://github.com/users/cdalvaro/packages/container/package/docker-salt-master"><img alt="Architecture AMD64" src="https://img.shields.io/badge/arch-amd64-inactive.svg"/></a>
   <a href="https://github.com/users/cdalvaro/packages/container/package/docker-salt-master"><img alt="Architecture ARM64" src="https://img.shields.io/badge/arch-arm64-inactive.svg"/></a>
@@ -32,7 +32,7 @@ Para otros métodos de instalación de `salt-master`, por favor consulta la [gu�
 Todas las imágenes están disponibles en el [Registro de Contenedores de GitHub](https://github.com/cdalvaro/docker-salt-master/pkgs/container/docker-salt-master) y es el método recomendado para la instalación.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
 ```
 
 También puedes obtener la imagen `latest`, que se construye a partir del repositorio `HEAD`.
@@ -54,7 +54,7 @@ Estas imágenes están también disponibles en:
 La versión LTS (Long Term Support) actual de Salt también está disponible mediante la etiqueta de versión explícita.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
 ```
 
 También existen etiquetas específicas para las versiones LTS y STS:
@@ -68,14 +68,14 @@ También existen etiquetas específicas para las versiones LTS y STS:
 #### Tags Disponibles
 
 - `latest`
-- `3008.6`, `lts`
-- `3007.18`, `sts`
+- `3008.6_3`, `lts`
+- `3007.18_3`, `sts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
-- `3008.6-gui`, `lts-gui`
-- `3007.18-gui`, `sts-gui`
+- `3008.6_3-gui`, `lts-gui`
+- `3007.18_3-gui`, `sts-gui`
 
 ### Construir Desde la Fuente
 
@@ -148,6 +148,8 @@ docker run --name salt_master -d \
 ```
 
 Esta imagen incorpora soporte para reiniciar automáticamente `salt-master` cuando cambian los archivos de configuración. Esta opción está deshabilitada por defecto, pero puede habilitarse estableciendo la variable de entorno `SALT_RESTART_MASTER_ON_CONFIG_CHANGE` a `True`.
+
+Los cambios se detectan al momento mediante inotify y, además, los archivos de configuración se comprueban cada 30 segundos. Así se detectan también los cambios que inotify no notifica: un directorio de configuración detrás de un enlace simbólico que se sustituye (como hacen [git-sync](https://github.com/kubernetes/git-sync) o los ConfigMaps de Kubernetes) o un sistema de archivos en red (NFS, CephFS) modificado desde otro equipo. `salt-master` solo se reinicia cuando cambia el contenido de los archivos de configuración.
 
 ### Estados Personalizados
 
@@ -721,6 +723,200 @@ Ten en cuenta que:
 - Puedes ignorar los errores `Could not auto detect file location for module ...` sobre módulos antiguos, como
   `singledispatch` o `ssl_match_hostname`.
 
+### Salt Exporter
+
+[`salt-exporter`](https://kpetremann.github.io/salt-exporter/) es un _exporter_ de Prometheus que genera métricas a
+partir de los eventos de Salt: trabajos nuevos, respuestas de los minions, duración de los trabajos o el resultado de
+los _highstates_, entre otras.
+
+Por defecto está desactivado. Para habilitarlo, establece la variable de entorno `SALT_EXPORTER_ENABLED=True` y publica
+el puerto `2112`, donde `salt-exporter` sirve las métricas (`http://<host>:2112/metrics`):
+
+```sh
+docker run --name salt_master --detach \
+    --publish 4505:4505 --publish 4506:4506 --publish 2112:2112 \
+    --env 'SALT_EXPORTER_ENABLED=True' \
+    --volume $(pwd)/roots/:/home/salt/data/srv/ \
+    --volume $(pwd)/keys/:/home/salt/data/keys/ \
+    --volume $(pwd)/logs/:/home/salt/data/logs/ \
+    ghcr.io/cdalvaro/docker-salt-master:latest
+```
+
+El endpoint de métricas no tiene autenticación. Aunque no publiques el puerto `2112`, cualquier contenedor de la misma
+red de Docker (Compose, Swarm) puede acceder a él. Las métricas no contienen secretos, pero sí revelan los IDs de tus
+minions y los trabajos que ejecutas. Puedes servirlas por TLS con la sección `tls` de `config.yml`, pero eso solo cifra
+el tráfico. Si lo activas, usa rutas absolutas dentro del contenedor para el certificado y la clave (por ejemplo, dentro
+de `/home/salt/data/salt-exporter/`) y establece `scheme: https` en la configuración de _scrape_ de Prometheus.
+
+#### Configuración de Salt Exporter
+
+`salt-exporter` funciona con su configuración por defecto, pero puedes personalizarla con un archivo `config.yml`
+opcional, dentro de un directorio `salt-exporter/`. Por ejemplo, para ignorar los trabajos ejecutados con `test=True` o
+`mock=True`:
+
+```yml
+# salt-exporter/config.yml
+metrics:
+  global:
+    filters:
+      ignore-test: true
+      ignore-mock: true
+```
+
+Monta este directorio en `/home/salt/data/salt-exporter/` (puedes cambiar esta ruta con `SALT_EXPORTER_DIR`):
+
+```sh
+docker run --name salt_master --detach \
+    --publish 4505:4505 --publish 4506:4506 --publish 2112:2112 \
+    --env 'SALT_EXPORTER_ENABLED=True' \
+    --volume $(pwd)/roots/:/home/salt/data/srv/ \
+    --volume $(pwd)/keys/:/home/salt/data/keys/ \
+    --volume $(pwd)/logs/:/home/salt/data/logs/ \
+    --volume $(pwd)/salt-exporter/:/home/salt/data/salt-exporter/:ro \
+    ghcr.io/cdalvaro/docker-salt-master:latest
+```
+
+El archivo se lee al arrancar el contenedor. Si lo creas o lo modificas, reinicia el contenedor para aplicar los
+cambios.
+
+Todas las opciones disponibles están en la
+[documentación de configuración de `salt-exporter`](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/).
+
+Los mensajes de `salt-exporter` se escriben en `supervisor/salt-exporter.log`, dentro del directorio de logs
+(`/home/salt/data/logs/`).
+
+> [!NOTE]
+> La imagen gestiona estos parámetros de `salt-exporter`, así que no tienen efecto si los defines en `config.yml`:
+>
+> - `log-level`: usa la variable de entorno `SALT_EXPORTER_LOG_LEVEL`. Los valores admitidos están en la
+>   [documentación de `salt-exporter`](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/#global-parameters).
+> - `ipc-file` y `pki-dir`: apuntan al bus de eventos y al directorio de claves de `salt-master`.
+>
+> Si cambias `listen-port` en `config.yml`, publica ese puerto en lugar del `2112`.
+
+#### Configuración de los Minions
+
+`salt-exporter` solo ve los eventos que llegan al bus de eventos de `salt-master`, así que algunas métricas dependen de
+cómo estén configurados tus minions:
+
+- **_Highstates_ programados.** Los trabajos que lanza el programador del minion envían su resultado a `salt-master`
+  por defecto. No les pongas `return_job: False`, o `salt-exporter` nunca verá tus _highstates_ programados.
+- **Latido.** `salt_health_last_heartbeat` se actualiza con los eventos del
+  [beacon `status`](https://docs.saltproject.io/en/latest/ref/beacons/all/salt.beacons.status.html). Sin él, la métrica
+  conserva la hora a la que arrancó `salt-exporter` y no puedes saber si un minion está desconectado. Basta con que el
+  beacon envíe `time`, que es lo más ligero.
+
+```yml
+# /etc/salt/minion.d/salt-exporter.conf
+schedule:
+  highstate:
+    function: state.highstate
+    hours: 1
+
+beacons:
+  status:
+    - interval: 300
+    - time:
+        - all
+```
+
+Reinicia `salt-minion` para aplicar los cambios.
+
+#### Prometheus
+
+Añade el contenedor como destino en la configuración de Prometheus:
+
+```yml
+# prometheus.yml
+scrape_configs:
+  - job_name: salt-master
+    static_configs:
+      - targets:
+          - salt-master.example.com:2112
+```
+
+#### Dashboards de Grafana
+
+En [`docs/grafana/`](/docs/grafana) hay dos dashboards de Grafana. Para usarlos, ve a _Dashboards › New › Import_ en
+Grafana, sube el archivo JSON y elige tu fuente de datos de Prometheus en el selector _Data source_ del dashboard.
+
+##### Salt Exporter
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/docs/grafana/salt-exporter-dark.gif">
+  <source media="(prefers-color-scheme: light)" srcset="/docs/grafana/salt-exporter-light.gif">
+  <img alt="Dashboard Salt Exporter." src="/docs/grafana/salt-exporter-light.gif">
+</picture>
+
+[`salt-exporter.json`](/docs/grafana/salt-exporter.json) muestra el estado de tus minions con las métricas de
+`salt-exporter`: el resultado y la duración del último _highstate_ de cada minion, su historial, los minions
+desconectados, y los trabajos y respuestas que recibe `salt-master`.
+
+Puedes filtrar por job de Prometheus (etiqueta `job`) y por minion, y elegir tras cuánto tiempo sin latido se
+considera desconectado un minion (`Offline after`, 15 minutos por defecto, tres latidos perdidos del beacon anterior).
+Los paneles de _highstate_ necesitan que los _highstates_ programados devuelvan su resultado a `salt-master` (lo que
+ocurre por defecto), y los paneles `Connection` y `Offline minions`, el beacon `status` (consulta
+[Configuración de los Minions](#configuración-de-los-minions)).
+
+##### Salt Highstate by Host
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/docs/grafana/salt-highstate-by-host-dark.gif">
+  <source media="(prefers-color-scheme: light)" srcset="/docs/grafana/salt-highstate-by-host-light.gif">
+  <img alt="Dashboard Salt Highstate by Host." src="/docs/grafana/salt-highstate-by-host-light.gif">
+</picture>
+
+[`salt-highstate-by-host.json`](/docs/grafana/salt-highstate-by-host.json) muestra el detalle del último _highstate_
+de cada minion: el número de estados fallidos, cambiados y correctos, la duración de la ejecución y los estados
+fallidos con sus comentarios.
+
+Estas métricas no las genera `salt-exporter`. Cada minion las escribe con el returner `prometheus_textfile` de
+[`saltext.prometheus`](https://github.com/salt-extensions/saltext-prometheus) en el directorio que lee el
+[textfile collector](https://github.com/prometheus/node_exporter#textfile-collector) de `node_exporter` (o de Grafana
+Alloy):
+
+```sh
+salt-pip install saltext.prometheus
+```
+
+Añade el returner al _highstate_ programado del archivo de
+[Configuración de los Minions](#configuración-de-los-minions):
+
+```yml
+# /etc/salt/minion.d/salt-exporter.conf
+schedule:
+  highstate:
+    function: state.highstate
+    hours: 1
+    returner: prometheus_textfile
+
+beacons:
+  status:
+    - interval: 300
+    - time:
+        - all
+
+prometheus_textfile.filename: /var/lib/node_exporter/textfile_collector/salt.prom
+prometheus_textfile.mode: "0644"
+prometheus_textfile.show_failed_states: True
+```
+
+> [!NOTE]
+> El dashboard une estas métricas con los latidos de `salt-exporter` para mostrar el ID completo del minion, así que
+> también necesita el beacon `status`. La etiqueta `instance` de las métricas de `node_exporter` debe ser el nombre
+> corto del host del minion (`web-01` para `web-01.example.com`). Por ejemplo:
+>
+> ```yml
+> # prometheus.yml
+> scrape_configs:
+>   - job_name: node
+>     static_configs:
+>       - targets:
+>           - web-01.example.com:9100
+>         labels:
+>           instance: web-01
+> ```
+
 ### Mapeo de Host
 
 Por defecto, el contenedor está configurado para ejecutar `salt-master` como usuario y grupo `salt` con `uid` y `gid` `1000`. Desde el host los volúmenes de datos montados se mostrarán con propiedad del _usuario:grupo_ `1000:1000`. Esto tener efectos desfavorables si los ids no coinciden o si los permisos de los archivos montados son muy restrictivos. Especialmente el directorio de claves y sus contenidos.
@@ -1074,7 +1270,11 @@ external_auth:
       - "@runner"
       - "@wheel"
       - "@jobs"
+      - "@events"
 ```
+
+> [!NOTE]
+> Desde Salt `3008.6` y `3007.18`, SaltGUI necesita `@events` en su ACL de `external_auth` para recibir los eventos en vivo del stream `/events` de salt-api ([CVE-2026-41865](https://saltproject.io/blog/advisory-3006-31-3007-18-3008-6/#cve-2026-41865)).
 
 #### Inicia el Contenedor
 
@@ -1118,8 +1318,8 @@ A continuación puedes encontrar una lista con las opciones disponibles que pued
 | `SALT_RESTART_MASTER_ON_CONFIG_CHANGE`                                                                                                | Establece el valor a `True` para reiniciar el servicio `salt-master` cuando se detecte un cambio en los archivos de configuración. Por defecto: `False`.                                                                                                                                                                                                                                                                                                                      |
 | [`SALT_LOG_LEVEL`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#log-level)                                     | El nivel de los mensajes que se enviarán a la consola. Valores aceptados: 'garbage', 'trace', 'debug', info', 'warning', 'error', 'critical'. Por defecto: `warning`.                                                                                                                                                                                                                                                                                                         |
 | `SALT_LOG_ROTATE_FREQUENCY`                                                                                                           | Frecuencia de rotado de logs. Valores aceptados: 'daily', 'weekly', 'monthly', y 'yearly'. Por defecto: `weekly`.                                                                                                                                                                                                                                                                                                                                                             |
-| `SALT_LOG_ROTATE_RETENTION`                                                                                                           | Keep x files before deleting old log files. Defaults: `52`.                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| [`SALT_LEVEL_LOGFILE`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#log-level-logfile)                         | The level of messages to send to the log file. One of 'garbage', 'trace', 'debug', info', 'warning', 'error', 'critical'. Default: `SALT_LOG_LEVEL`.                                                                                                                                                                                                                                                                                                                          |
+| `SALT_LOG_ROTATE_RETENTION`                                                                                                           | Conserva los últimos `x` archivos de log y borra los anteriores. Por defecto: `52`.                                                                                                                                                                                                                                                                                                                                                                                           |
+| [`SALT_LEVEL_LOGFILE`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#log-level-logfile)                         | El nivel de los mensajes que se enviarán al archivo de log. Valores aceptados: 'garbage', 'trace', 'debug', info', 'warning', 'error', 'critical'. Por defecto: `SALT_LOG_LEVEL`.                                                                                                                                                                                                                                                                                             |
 | `SALT_MASTER_KEY_FILE`                                                                                                                | La ruta del par de archivos de la clave del master {pem,pub} sin sufijos. Las claves se copiarán al directorio `pki`. Es útil cuando se quieren cargar las claves usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                                                                                            |
 | [`SALT_API_ENABLED`](https://docs.saltproject.io/en/latest/ref/cli/salt-api.html)                                                     | Habilita el servicio `salt-api`. Por defecto: `False`.                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `SALT_API_USER`                                                                                                                       | Establece el nombre de usuario para el servicio `salt-api`. Por defecto: `salt_api`.                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -1127,6 +1327,9 @@ A continuación puedes encontrar una lista con las opciones disponibles que pued
 | `SALT_API_USER_PASS`                                                                                                                  | Contraseña del usuario `SALT_API_USER`. Requerida si `SALT_API_ENABLED` es `True`, `SALT_API_USER` no está vacía y no se ha definido `SALT_API_USER_PASS_FILE`. Por defecto: _No establecida_.                                                                                                                                                                                                                                                                                |
 | `SALT_API_CERT_CN`                                                                                                                    | _Common name_ en el certificado de `salt-api`. Por defecto: `localhost`.                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `SALT_API_DISABLE_SSL`                                                                                                                | Deshabilita SSL para el servidor Cherrypy. **Atención!** Cuando es `True`, tus credenciales de autentificacieon de salt se enviarán sin encriptar. Por defecto: `False`.                                                                                                                                                                                                                                                                                                      |
+| [`SALT_EXPORTER_ENABLED`](https://kpetremann.github.io/salt-exporter/)                                                                | Habilita el servicio `salt-exporter`. Por defecto: `False`.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `SALT_EXPORTER_DIR`                                                                                                                   | Indica el directorio donde buscar el archivo `config.yml` para la configuración de `salt-exporter`. Por defecto: `/home/salt/data/salt-exporter`.                                                                                                                                                                                                                                                                                                                             |
+| [`SALT_EXPORTER_LOG_LEVEL`](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/#global-parameters)                | El nivel de los mensajes de `salt-exporter`. Valores aceptados: 'debug', 'info', 'warn', 'error', 'fatal', 'panic', 'disabled'. Por defecto: `warn`.                                                                                                                                                                                                                                                                                                                          |
 | `SALT_MINION_ENABLED`                                                                                                                 | Habilita el servicio `salt-minion`. Por defecto: `False`.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `SALT_MINION_ID`                                                                                                                      | El id del minion. Por defecto: `builtin.minion`.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [`SALT_MASTER_SIGN_PUBKEY`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#master-sign-pubkey)                   | Firma las respuestas de `salt-master` con una firma criptográfica usando la clave pública del master. Valores permitidos: `True` o `False`. Por defecto: `False`.                                                                                                                                                                                                                                                                                                             |
@@ -1212,6 +1415,10 @@ Antes de empezar a hacer cambios, lee atentamente las siguientes notas para evit
 Muchas gracias:
 
 - Al equipo [SaltProject](https://saltproject.io) por su excelente proyecto [salt](https://github.com/saltstack/salt).
+- A [Erwin Dondorp](https://github.com/erwindon) por [SaltGUI](https://github.com/erwindon/SaltGUI), la interfaz web
+  incluida en las imágenes `-gui`.
+- A [Kevin Petremann](https://github.com/kpetremann) por [salt-exporter](https://github.com/kpetremann/salt-exporter),
+  el _exporter_ de Prometheus para eventos de Salt.
 - A [JetBrains](https://www.jetbrains.com) por su licencia _open source_ gratuita [OpenSource](https://jb.gg/OpenSourceSupport).
 - A [los Contribuidores](https://github.com/cdalvaro/docker-salt-master/graphs/contributors) por vuestras aportaciones de código y vuestras sugerencias.
 - A [los Stargazers](https://github.com/cdalvaro/docker-salt-master/stargazers) por mostrar vuestro apoyo.
