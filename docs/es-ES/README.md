@@ -1,14 +1,12 @@
 # Salt Master Contenerizado
 
-<picture align="center">
-  <source media="(prefers-color-scheme: dark)" srcset="/social/docker-salt-master-banner-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="/social/docker-salt-master-banner-light.png">
-  <img alt="cdalvaro's docker-salt-master banner." src="/social/docker-salt-master-banner-light.png">
-</picture>
+<p align="center">
+  <img alt="Salt Master: en contenedor y listo para zarpar" src="/social/docker-salt-master-banner.svg">
+</p>
 
 <p align="center">
   <a href="https://docs.saltproject.io/en/latest/topics/releases/3007.18.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3007.18%20sts-57BCAD.svg?logo=SaltProject"/></a>
-  <a href="https://docs.saltproject.io/en/3008/topics/releases/3008.6.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3008.6%20lts-57BCAD.svg?logo=SaltProject"/></a>
+  <a href="https://docs.saltproject.io/en/3008/topics/releases/3008.7.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3008.7%20lts-57BCAD.svg?logo=SaltProject"/></a>
   <a href="https://gallery.ecr.aws/ubuntu/ubuntu"><img alt="Ubuntu Image" src="https://img.shields.io/badge/ubuntu-resolute--20261123-E95420.svg?logo=Ubuntu"/></a>
   <a href="https://hub.docker.com/repository/docker/cdalvaro/docker-salt-master/tags"><img alt="Docker Image Size" src="https://img.shields.io/docker/image-size/cdalvaro/docker-salt-master/latest?logo=docker&color=2496ED"/></a>
   <a href="https://github.com/users/cdalvaro/packages/container/package/docker-salt-master"><img alt="Architecture AMD64" src="https://img.shields.io/badge/arch-amd64-inactive.svg"/></a>
@@ -17,7 +15,7 @@
 
 Otros idiomas: [🇺🇸 English](/docs/en-US/README.md)
 
-Dockerfile para construir una imagen de [Salt Project](https://saltproject.io) Master para contenedores.
+Imagen de contenedor para ejecutar un master de [Salt Project](https://saltproject.io) en Docker o en cualquier otro runtime compatible con OCI.
 
 `salt-master` está instalado dentro de la imagen utilizando los repositorios del proyecto Salt para Ubuntu, tal y como se indica en la [documentación oficial](https://docs.saltproject.io/salt/install-guide/en/latest/topics/install-by-operating-system/linux-deb.html).
 
@@ -32,7 +30,7 @@ Para otros métodos de instalación de `salt-master`, por favor consulta la [gu�
 Todas las imágenes están disponibles en el [Registro de Contenedores de GitHub](https://github.com/cdalvaro/docker-salt-master/pkgs/container/docker-salt-master) y es el método recomendado para la instalación.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7
 ```
 
 También puedes obtener la imagen `latest`, que se construye a partir del repositorio `HEAD`.
@@ -54,7 +52,7 @@ Estas imágenes están también disponibles en:
 La versión LTS (Long Term Support) actual de Salt también está disponible mediante la etiqueta de versión explícita.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7
 ```
 
 También existen etiquetas específicas para las versiones LTS y STS:
@@ -68,13 +66,13 @@ También existen etiquetas específicas para las versiones LTS y STS:
 #### Tags Disponibles
 
 - `latest`
-- `3008.6_3`, `lts`
+- `3008.7`, `lts`
 - `3007.18_3`, `sts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
-- `3008.6_3-gui`, `lts-gui`
+- `3008.7-gui`, `lts-gui`
 - `3007.18_3-gui`, `sts-gui`
 
 ### Construir Desde la Fuente
@@ -294,12 +292,12 @@ services:
     volumes:
       - ./config:/home/salt/data/config
     secrets:
-      - source: salt-master-key
+      - source: salt-master-pem-key
         target: master.pem
         uid: 1000 # Or $PUID if env variable established
         gid: 1000 # Or $PGID if env variable established
         mode: 0400
-      - source: salt-master-pub
+      - source: salt-master-pub-key
         target: master.pub
         uid: 1000 # Or $PUID if env variable established
         gid: 1000 # Or $PGID if env variable established
@@ -402,7 +400,7 @@ external_auth:
       - "@jobs"
 ```
 
-También puedes añadir diferentes tipos de atutenticación, como `ldap` o `mysql`. O añadir grupos específicos de usuarios a diferentes roles, indicando el nombre del grupo seguido de `%`. Por ejemplo, para autenticar a los usuarios `admins`:
+También puedes añadir diferentes tipos de autenticación, como `ldap` o `mysql`. O añadir grupos específicos de usuarios a diferentes roles, indicando el nombre del grupo seguido de `%`. Por ejemplo, para autenticar a los usuarios `admins`:
 
 ```yml
 external_auth:
@@ -421,7 +419,7 @@ Para autenticar usuarios via LDAP hay que configurar el acceso al servidor LDAP.
 ```yml
 auth.ldap.uri: ldaps://server.example.com # URI del servidor LDAP
 auth.ldap.basedn: "dc=server,dc=example,dc=com" # Búsqueda base DN
-auth.ldap.binddn: "uid={{ username }},dc=server,dc=exam,ple,dc=com" # El DN para autenticarse (el nombre de usuario se sustitye con la información de autenticación de la API)
+auth.ldap.binddn: "uid={{ username }},dc=server,dc=example,dc=com" # El DN para autenticarse (el nombre de usuario se sustituye con la información de autenticación de la API)
 auth.ldap.accountattributename: "uid" # El tipo de atributo de la cuenta de usuario
 auth.ldap.groupou: "" # Si no hay grupo, debe establecerse a vacío
 auth.ldap.groupclass: "person" # La clase objeto a buscar cuando se comprueba la pertenencia al grupo
@@ -919,7 +917,7 @@ prometheus_textfile.show_failed_states: True
 
 ### Mapeo de Host
 
-Por defecto, el contenedor está configurado para ejecutar `salt-master` como usuario y grupo `salt` con `uid` y `gid` `1000`. Desde el host los volúmenes de datos montados se mostrarán con propiedad del _usuario:grupo_ `1000:1000`. Esto tener efectos desfavorables si los ids no coinciden o si los permisos de los archivos montados son muy restrictivos. Especialmente el directorio de claves y sus contenidos.
+Por defecto, el contenedor está configurado para ejecutar `salt-master` como usuario y grupo `salt` con `uid` y `gid` `1000`. Desde el host los volúmenes de datos montados se mostrarán con propiedad del _usuario:grupo_ `1000:1000`. Esto puede tener efectos desfavorables si los ids no coinciden o si los permisos de los archivos montados son muy restrictivos. Especialmente el directorio de claves y sus contenidos.
 
 También, los procesos internos del contenedor se mostrarán como propiedad del usuario/grupo `1000`. Para evitar esto, el contenedor puede configurarse para mapear los `uid` y `gid` para que coincidan con los ids del host estableciendo las variables de entorno `PUID` y `PGID`. El siguiente comando asocia los ids para que coincidan con el usuario y grupo actual del host.
 
@@ -1023,12 +1021,28 @@ sec   rsa3072 2022-11-10 [SC] [expires: 2024-11-09]
 uid           [ultimate] Carlos Alvaro <github@cdalvaro.io>
 ssb   rsa3072 2022-11-10 [E] [expires: 2024-11-09]
 
+KEY_ID=github@cdalvaro.io
+
+# Dejar de anunciar AEAD, para que cualquier cliente cifre en el formato estándar (ver abajo)
+gpg --compliance=gnupg --edit-key "${KEY_ID}"
+gpg> setpref AES256 AES192 AES SHA512 SHA384 SHA256 SHA224 ZLIB BZIP2 ZIP Uncompressed
+gpg> save
+
 # Exportar el par de claves pública/privada
 mkdir -p keys/gpgkeys
-KEY_ID=github@cdalvaro.io
 gpg --armor --export "${KEY_ID}" > keys/gpgkeys/pubkey.gpg
 gpg --export-secret-keys --export-options export-backup -o keys/gpgkeys/private.key "${KEY_ID}"
 ```
+
+GnuPG 2.3 y posteriores marcan las claves nuevas como compatibles con AEAD. Las compilaciones de GnuPG sin los parches
+de Debian (Homebrew, Fedora, RHEL…) cifran entonces para esa clave en el formato OCB de LibrePGP, en lugar del
+estándar (SEIPD), y `--rfc4880` no lo evita. La imagen descifra los dos formatos, pero cada pillar acabaría en el
+formato de la máquina que lo cifró. Quitar AEAD de las preferencias de la clave hace que todos los clientes usen el
+formato estándar. Debian y Ubuntu solo quitan la marca AEAD con `--compliance=gnupg`. Después,
+`gpg --list-keys --list-options show-pref-verbose "${KEY_ID}"` muestra `Features: MDC, Keyserver no-modify`.
+
+Si la clave ya está en uso, ejecuta el mismo `setpref` y vuelve a exportar `pubkey.gpg`. Cada máquina que cifre para
+ella tiene que importar la clave pública nueva una vez.
 
 Más información acerca de esta funcionalidad disponible en la [documentación oficial](https://docs.saltproject.io/en/latest/ref/renderers/all/salt.renderers.gpg.html).
 
@@ -1293,7 +1307,7 @@ docker run --name salt_master_gui --detach \
 ```
 
 > [!NOTE]
-> El usuario usado en la sección `external_auth.pam` (`saltgui`) debe conincidir con el valor asignado a la variable de entorno `SALT_API_USER`.
+> El usuario usado en la sección `external_auth.pam` (`saltgui`) debe coincidir con el valor asignado a la variable de entorno `SALT_API_USER`.
 
 Si planeas usar un servicio de autenticación externa, como LDAP, consulta la sección [Autenticación Externa](#autenticación-externa).
 
@@ -1339,7 +1353,7 @@ A continuación puedes encontrar una lista con las opciones disponibles que pued
 | [`SALT_MASTER_PUBKEY_SIGNATURE`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#master-pubkey-signature)         | El nombre del fichero en el directorio `pki` del master que contiene la firma pre-calculada de la clave pública. Por defecto: `master_pubkey_signature`.                                                                                                                                                                                                                                                                                                                      |
 | `SALT_MASTER_PUBKEY_SIGNATURE_FILE`                                                                                                   | La ruta del archivo con la firma pre-calculada de la clave pública de salt-master. La clave se copiará al directorio `pki` si no existe previamente un archivo con el nombre `SALT_MASTER_PUBKEY_SIGNATURE`. Útil para cargar el archivo usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                     |
 | `SALT_GPG_PRIVATE_KEY_FILE`                                                                                                           | La ruta de la clave GPG privada para desencriptar contenidos. Útil para cargar la clave usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                                                                                                                                                                      |
-| `SALT_GPG_PUBLIC_KEY_FILE`                                                                                                            | La ruta de la calve GPG pública para desencriptar contenidos. Útil para cargar la clave usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                                                                                                                                                                      |
+| `SALT_GPG_PUBLIC_KEY_FILE`                                                                                                            | La ruta de la clave GPG pública para desencriptar contenidos. Útil para cargar la clave usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                                                                                                                                                                      |
 | [`SALT_REACTOR_WORKER_THREADS`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#reactor-worker-threads)           | El número de procesos de runner/wheel en el reactor. Por defecto: `10`.                                                                                                                                                                                                                                                                                                                                                                                                       |
 | [`SALT_WORKER_THREADS`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#worker-threads)                           | El número de hilos para recibir comandos y respuestas de los minions conectados. Por defecto: `5`.                                                                                                                                                                                                                                                                                                                                                                            |
 | [`SALT_BASE_DIR`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#file-roots)                                     | La ruta `base` en `file_roots` para buscar los directorios `salt` y `pillar`. Por defecto: `/home/salt/data/srv`.                                                                                                                                                                                                                                                                                                                                                             |

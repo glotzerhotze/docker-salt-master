@@ -1,14 +1,12 @@
-# Dockerized Salt Master
+# Containerized Salt Master
 
-<picture align="center">
-  <source media="(prefers-color-scheme: dark)" srcset="/social/docker-salt-master-banner-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="/social/docker-salt-master-banner-light.png">
-  <img alt="cdalvaro's docker-salt-master banner." src="/social/docker-salt-master-banner-light.png">
-</picture>
+<p align="center">
+  <img alt="Salt Master: containerized and ready to ship" src="/social/docker-salt-master-banner.svg">
+</p>
 
 <p align="center">
   <a href="https://docs.saltproject.io/en/latest/topics/releases/3007.18.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3007.18%20sts-57BCAD.svg?logo=SaltProject"/></a>
-  <a href="https://docs.saltproject.io/en/3008/topics/releases/3008.6.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3008.6%20lts-57BCAD.svg?logo=SaltProject"/></a>
+  <a href="https://docs.saltproject.io/en/3008/topics/releases/3008.7.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3008.7%20lts-57BCAD.svg?logo=SaltProject"/></a>
   <a href="https://gallery.ecr.aws/ubuntu/ubuntu"><img alt="Ubuntu Image" src="https://img.shields.io/badge/ubuntu-resolute--20261123-E95420.svg?logo=Ubuntu"/></a>
   <a href="https://hub.docker.com/repository/docker/cdalvaro/docker-salt-master/tags"><img alt="Docker Image Size" src="https://img.shields.io/docker/image-size/cdalvaro/docker-salt-master/latest?logo=docker&color=2496ED"/></a>
   <a href="https://github.com/users/cdalvaro/packages/container/package/docker-salt-master"><img alt="Architecture AMD64" src="https://img.shields.io/badge/arch-amd64-inactive.svg"/></a>
@@ -17,7 +15,7 @@
 
 Other languages: [🇪🇸 Español](/docs/es-ES/README.md)
 
-Dockerfile to build a [Salt Project](https://saltproject.io) Master image for the Docker open source container platform.
+Container image to run a [Salt Project](https://saltproject.io) master on Docker or any other OCI-compatible runtime.
 
 `salt-master` is installed inside the image using the Salt Project repositories for Ubuntu as documented in the [official documentation](https://docs.saltproject.io/salt/install-guide/en/latest/topics/install-by-operating-system/linux-deb.html).
 
@@ -35,7 +33,7 @@ Automated builds of the image are available on
 the recommended method of installation.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7
 ```
 
 You can also pull the `latest` tag, which is built from the repository `HEAD`
@@ -57,7 +55,7 @@ These images are also available from:
 The current LTS (Long Term Support) Salt version is also available through the explicit version tag.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7
 ```
 
 There are also specific tags for LTS and STS versions:
@@ -71,13 +69,13 @@ There are also specific tags for LTS and STS versions:
 #### Available Tags
 
 - `latest`
-- `3008.6_3`, `lts`
+- `3008.7`, `lts`
 - `3007.18_3`, `sts`
 
 All versions have their SaltGUI counterparts:
 
 - `latest-gui`
-- `3008.6_3-gui`, `lts-gui`
+- `3008.7-gui`, `lts-gui`
 - `3007.18_3-gui`, `sts-gui`
 
 ### Build From Source
@@ -309,12 +307,12 @@ services:
     volumes:
       - ./config:/home/salt/data/config
     secrets:
-      - source: salt-master-key
+      - source: salt-master-pem-key
         target: master.pem
         uid: 1000 # Or $PUID if env variable established
         gid: 1000 # Or $PGID if env variable established
         mode: 0400
-      - source: salt-master-pub
+      - source: salt-master-pub-key
         target: master.pub
         uid: 1000 # Or $PUID if env variable established
         gid: 1000 # Or $PGID if env variable established
@@ -445,7 +443,7 @@ To authenticate via LDAP you will need to configure salt to access your LDAP ser
 ```yml
 auth.ldap.uri: ldaps://server.example.com # Your LDAP server
 auth.ldap.basedn: "dc=server,dc=example,dc=com" # Search base DN (subtree scope).
-auth.ldap.binddn: "uid={{ username }},dc=server,dc=exam,ple,dc=com" # The DN to authenticate as (username is substituted from the API authentication information).
+auth.ldap.binddn: "uid={{ username }},dc=server,dc=example,dc=com" # The DN to authenticate as (username is substituted from the API authentication information).
 auth.ldap.accountattributename: "uid" # The user account attribute type
 auth.ldap.groupou: "" # Must be set to an empty string if not in use
 auth.ldap.groupclass: "person" # The object class to look at when checking group membership
@@ -735,7 +733,7 @@ entry to your `config/ssh.conf` file:
 ssh_ext_alternatives:
   python3.9: # Namespace: any name
     py-version: [3, 9]
-    path: /opt/salt-ssh/salt # The salt package of salt-master. It is an alias to the 'onedir' instalation.
+    path: /opt/salt-ssh/salt # The salt package of salt-master. It is an alias to the 'onedir' installation.
     auto_detect: True
     py_bin: /opt/salt-ssh/python3.9/bin/python-isolated
 ```
@@ -1057,12 +1055,28 @@ sec   rsa3072 2022-11-10 [SC] [expires: 2024-11-09]
 uid           [ultimate] Carlos Alvaro <github@cdalvaro.io>
 ssb   rsa3072 2022-11-10 [E] [expires: 2024-11-09]
 
+KEY_ID=github@cdalvaro.io
+
+# Stop advertising AEAD, so every client encrypts in the standard format (see below)
+gpg --compliance=gnupg --edit-key "${KEY_ID}"
+gpg> setpref AES256 AES192 AES SHA512 SHA384 SHA256 SHA224 ZLIB BZIP2 ZIP Uncompressed
+gpg> save
+
 # Export public and private keys
 mkdir -p keys/gpgkeys
-KEY_ID=github@cdalvaro.io
 gpg --armor --export "${KEY_ID}" > keys/gpgkeys/pubkey.gpg
 gpg --export-secret-keys --export-options export-backup -o keys/gpgkeys/private.key "${KEY_ID}"
 ```
+
+GnuPG 2.3 and later mark new keys as AEAD capable. Builds of GnuPG without Debian's patches (Homebrew, Fedora, RHEL…)
+then encrypt for that key in LibrePGP's OCB format instead of the standard one (SEIPD), and `--rfc4880` does not
+change that. The image decrypts both formats, but each pillar would end up in the format of the machine that
+encrypted it. Removing AEAD from the key preferences makes every client use the standard format. Debian and Ubuntu
+only clear the AEAD feature flag with `--compliance=gnupg`. Afterwards,
+`gpg --list-keys --list-options show-pref-verbose "${KEY_ID}"` shows `Features: MDC, Keyserver no-modify`.
+
+For a key that is already in use, run the same `setpref` and export `pubkey.gpg` again. Every machine that encrypts
+for it has to import the new public key once.
 
 More information about this feature is available at the
 [official documentation](https://docs.saltproject.io/en/latest/ref/renderers/all/salt.renderers.gpg.html).
@@ -1075,7 +1089,7 @@ You can encrypt strings using the following example:
 echo -n 'Super secret pillar' | gpg --armor --batch --trust-model always --encrypt --recipient "${KEY_ID}"
 ```
 
-Or you can encrypt files using the example bellow:
+Or you can encrypt files using the example below:
 
 ```sh
 gpg --armor --batch --trust-model always --encrypt --recipient "${KEY_ID}" \
@@ -1462,7 +1476,7 @@ Where `salt-service` is one of: `salt-master` or `salt-api` (if `SALT_API_ENABLE
 
 ## 🔨 Contributing
 
-Everyone is wellcome to contribute to this project, and I really appreciate your support. So don't be shy!
+Everyone is welcome to contribute to this project, and I really appreciate your support. So don't be shy!
 
 Before you start making changes, read carefully the following notes in order to avoid issues.
 
